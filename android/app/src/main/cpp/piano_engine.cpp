@@ -85,12 +85,23 @@ public:
     }
     int64_t positionUs() {
         if (!stream) return 0;
-        int64_t position=rendered.load()-stream->getBufferSizeInFrames();
+        const auto written=rendered.load();
+        const int64_t buffer=stream->getBufferSizeInFrames();
+        int64_t position=std::max<int64_t>(0,written-buffer);
         int64_t frame, nanos;
         if (stream->getTimestamp(CLOCK_MONOTONIC,&frame,&nanos)==oboe::Result::OK) {
             timespec now{}; clock_gettime(CLOCK_MONOTONIC,&now);
             auto nowNanos=now.tv_sec*1000000000LL+now.tv_nsec;
-            position=std::min<int64_t>(rendered.load(),frame+(nowNanos-nanos)*mixer.rate/1000000000LL);
+            const auto presented=frame+(nowNanos-nanos)*mixer.rate/1000000000LL;
+            // Some Android outputs report a timestamp outside this stream's
+            // frame range. Keep the clock on the frames rendered by this stream
+            // when the presentation timestamp cannot account for its queue.
+            const auto queue=std::max<int64_t>(
+                stream->getBufferCapacityInFrames(),2*buffer);
+            if (presented>=std::max<int64_t>(0,written-queue) &&
+                presented<=written+buffer) {
+                position=std::min<int64_t>(written,presented);
+            }
         }
         return (position-anchor.load())*1000000/mixer.rate;
     }
