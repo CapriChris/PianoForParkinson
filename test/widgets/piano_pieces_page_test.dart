@@ -843,6 +843,13 @@ void main() {
     expect(melody[12]['duration_us'], 1500000);
     expect(melody[13]['duration_us'], 500000);
     expect(melody[14]['duration_us'], 2000000);
+    final preview = tester.state<PieceSheetPreviewState>(
+      find.byType(PieceSheetPreview),
+    );
+    expect(preview.timeline.value, -1000000);
+    clock.now = 500000;
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(preview.timeline.value, -500000);
     clock.now = 4000000;
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump();

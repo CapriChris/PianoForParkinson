@@ -62,7 +62,7 @@ class PieceSheetPreviewState extends State<PieceSheetPreview>
     'duration_us': duration,
     'matched_notes': <int>[],
   }, widget.piece);
-  int get lead => 4 * 60000000 ~/ widget.tempo;
+  int get lead => (widget.waterfall ? 1 : 4) * 60000000 ~/ widget.tempo;
 
   void alignScore(int at) {
     if (!scroll.hasClients || draggingScore) return;
@@ -540,8 +540,16 @@ class PieceSheetPreviewState extends State<PieceSheetPreview>
                 child: QinIconButton(
                   key: const ValueKey('piece-audition'),
                   tooltip: widget.c.text(
-                    playing ? '暂停试听' : '播放试听',
-                    playing ? 'Pause preview' : 'Play preview',
+                    preparing
+                        ? '正在准备试听'
+                        : playing
+                        ? '暂停试听'
+                        : '播放试听',
+                    preparing
+                        ? 'Preparing preview'
+                        : playing
+                        ? 'Pause preview'
+                        : 'Play preview',
                   ),
                   onPressed: preparing ? null : play,
                   style: IconButton.styleFrom(
@@ -557,12 +565,19 @@ class PieceSheetPreviewState extends State<PieceSheetPreview>
                           ? context.qin.primary
                           : context.qin.soft,
                     ),
-                    child: Icon(
-                      playing ? Icons.pause : Icons.play_arrow,
-                      color: context.qin.highContrast
-                          ? context.qin.onPrimary
-                          : context.qin.primary,
-                    ),
+                    child: preparing
+                        ? const Center(
+                            child: SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : Icon(
+                            playing ? Icons.pause : Icons.play_arrow,
+                            color: context.qin.highContrast
+                                ? context.qin.onPrimary
+                                : context.qin.primary,
+                          ),
                   ),
                 ),
               ),
