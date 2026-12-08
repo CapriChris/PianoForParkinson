@@ -1,6 +1,8 @@
 /// Accumulates only observed playback; seeks and buffering never fill gaps.
 class PlaybackLedger {
   int activeMs = 0;
+  final Set<int> _observedRates = {};
+  List<int> get observedRatesPermille => _observedRates.toList()..sort();
   final List<(int, int)> _ranges = [];
   void observe({
     required int from,
@@ -10,13 +12,16 @@ class PlaybackLedger {
     required bool playing,
   }) {
     final delta = to - from;
-    if (!playing ||
+    if (!speed.isFinite ||
+        speed <= 0 ||
+        !playing ||
         wallMs <= 0 ||
         wallMs > 1500 ||
         delta <= 0 ||
         delta > wallMs * speed * 1.5 + 150) {
       return;
     }
+    _observedRates.add((speed * 1000).round());
     activeMs += (delta / speed).round().clamp(0, wallMs);
     _ranges.add((from, to));
     _ranges.sort((a, b) => a.$1.compareTo(b.$1));

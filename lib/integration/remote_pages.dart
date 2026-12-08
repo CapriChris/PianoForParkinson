@@ -13,6 +13,7 @@ import 'package:video_player/video_player.dart';
 
 import '../app/app_controller.dart';
 import 'remote_api.dart';
+import 'video_assessment_page.dart';
 import 'sync_store.dart';
 
 class CloudIntegrationPage extends StatefulWidget {
@@ -346,6 +347,27 @@ class _CloudIntegrationPageState extends State<CloudIntegrationPage>
     );
   }
 
+  void openVideoAssessment() {
+    final service = remote;
+    final id = patientId;
+    if (service == null || id == null) {
+      setState(() => status = '请先登录并绑定患者。');
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VideoAssessmentPage(
+          api: service,
+          patientId: id,
+          profileId: profileId,
+          deviceId: deviceId,
+          chinese: widget.controller.chinese,
+        ),
+      ),
+    );
+  }
+
   void openFace() {
     final service = remote;
     final id = patientId;
@@ -563,6 +585,17 @@ class _CloudIntegrationPageState extends State<CloudIntegrationPage>
             onPressed: loading ? null : openFace,
             icon: const Icon(Icons.face_outlined),
             label: const Text('上传面部视频分析'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: loading ? null : openVideoAssessment,
+            icon: const Icon(Icons.video_camera_back_outlined),
+            label: Text(
+              widget.controller.text(
+                '手指与动作视频评估',
+                'Finger and pose video assessments',
+              ),
+            ),
           ),
           if (loading)
             const Padding(

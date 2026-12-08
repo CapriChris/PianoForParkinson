@@ -776,6 +776,8 @@ void main() {
       expect(writes.single['content_id'], chineseDanceCourse.id);
       expect(writes.single['parts'], hasLength(3));
       expect(writes.single['active_ms'], greaterThan(0));
+      expect(writes.single['metric_context_version'],'dance-playback-context-v1');
+      expect(writes.single['playback_rates_permille'],[1000]);
       final firstSession = writes.single['session_id'];
       await tester.tap(find.byKey(const ValueKey('dance-practise-again')));
       await advance(tester);
