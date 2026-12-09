@@ -206,9 +206,18 @@ class RemoteApi {
     required String patientId,
     required String profileId,
     required String deviceId,
+    String? assessmentModule,
+    String? requestId,
+    String? hand,
+    String? exerciseType,
+    String? executionMode,
   }) async {
     // Multipart upload streams file bytes, so a long recording is never loaded
     // entirely into the Flutter heap. No platform plugin is required here.
+    if (assessmentModule != null &&
+        !{'FINGER_TAPPING', 'POSE'}.contains(assessmentModule)) {
+      throw const FormatException('Unsupported assessment module');
+    }
     final file = File(path);
     if (!await file.exists()) throw const RemoteApiException(0, '视频文件不存在。');
     final size = await file.length();
@@ -218,7 +227,17 @@ class RemoteApi {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12);
     try {
-      final req = await client.postUrl(uri('/integration/v1/face/jobs'));
+      _requests.add(client);
+      final req = await client
+          .postUrl(
+            uri(
+              assessmentModule == null
+                  ? '/integration/v1/face/jobs'
+                  : '/integration/v1/video-assessments',
+            ),
+          )
+          .timeout(const Duration(seconds: 20));
+      req.followRedirects = false;
       if (_token != null) {
         req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
       }
@@ -232,6 +251,11 @@ class RemoteApi {
         'patient_id': patientId,
         'device_id': deviceId,
         'local_profile_id': profileId,
+        'module': ?assessmentModule,
+        'request_id': ?requestId,
+        'hand': ?hand,
+        'exercise_type': ?exerciseType,
+        'execution_mode': ?executionMode,
       };
       for (final field in fields.entries) {
         req.add(
@@ -270,6 +294,7 @@ class RemoteApi {
       }
       return Map<String, dynamic>.from(data);
     } finally {
+      _requests.remove(client);
       client.close(force: true);
     }
   }

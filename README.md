@@ -1,5 +1,16 @@
 # 琴伴 · Android 内部演示
 
+## 2026-12-09 跨端指标版 0.1.74（构建76）
+
+[下载通用APK](https://ccqspace.site/pd-rehab/assets/app-releases/0.1.74-76/qinban-0.1.74-android-universal.apk)。包名com.pianoforparkinson.piano_practice，保留原签名，可覆盖同签名较低构建号；本轮尚未进行真机覆盖安装验收。
+
+原钢琴成绩保留，新增common-timing-v1共同统计；舞蹈增加有效观察的播放速度。云端数据与AI服务新增手指与动作视频评估，支持录制/选择、左右手、动作/姿势、上传、排队取消、回读及质量拒绝提示。模型复用统一服务器，不随APK打包。
+
+验证：Flutter analyze无问题，941项测试通过、2项可选真实HTTPS测试在全量运行中跳过，这2项另启用后分别通过。真实服务器推理及Web同值回读见[Web交付文档](https://github.com/WuChangqing1/PD-Rehab-Web/tree/main/docs/metric-alignment-20261209)。没有把这些结果当作真机拍摄或临床有效性验证。
+
+APK SHA256：eb81bbe799b14127888c060b2711cd14acae20b0704fc4b5b444582942708bf2。
+证书SHA256：69d255082293ffe1f72f35cea68e57ea4a0edf3917fe07b97de88b0f40a102ca。
+
 ## Android 预发布 0.1.73（构建 74）
 
 新增应用内完整 APK 更新，支持检查版本、下载、校验和调用 Android 安装器。移除首页和正式练习页的姓名显示，可在「我的账号」修改姓名并与 Web 同步。[更新与构建说明](validation/release-0.1.73.md) · [GitHub Release](https://github.com/CapriChris/PianoForParkinson/releases/tag/v0.1.73) · [下载通用 APK](https://github.com/CapriChris/PianoForParkinson/releases/download/v0.1.73/qinban-0.1.73-android-universal.apk)

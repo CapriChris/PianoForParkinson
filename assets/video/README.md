@@ -1,6 +1,6 @@
 # 康复视频资源
 
-0.1.74 起，「康复视频」按服务器清单顺序显示医院提供的课程。中英文界面共用视频，标题按界面语言切换，讲解语种取自清单。
+0.1.75 发布版中，「康复视频」按服务器清单顺序显示医院提供的课程。中英文界面共用视频，标题按界面语言切换，讲解语种取自清单。
 
 [线上课程清单](https://ccqspace.site/pd-rehab/assets/dance/v2/resources-v2.json) 采用 HTTPS GET，使用 ETag 重验证。[hospital_catalogue.json](hospital_catalogue.json) 是首次离线进入时使用的小型随包清单。App 校验目录后注册到 Android 缓存。最后一份有效目录保存在本机，刷新失败时继续可用。
 
