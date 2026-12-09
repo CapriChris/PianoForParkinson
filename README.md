@@ -1,5 +1,11 @@
 # 琴伴 · Android 内部演示
 
+## Android 预发布 0.1.75（构建 77）
+
+练习页、计划页和记录页共用「弹奏训练、康复视频、特色练习」分类。康复视频接入 8 门医院课程，支持在线播放和缓存；列表中的竖版封面裁取中央示范区域。钢琴共同计时沿用 Web 的单样本规则，康复视频记录实际播放倍速，并整合手指与动作视频评估入口。
+
+[更新与构建说明](validation/release-0.1.75.md) · [GitHub Release](https://github.com/CapriChris/PianoForParkinson/releases/tag/v0.1.75) · [下载通用 APK](https://github.com/CapriChris/PianoForParkinson/releases/download/v0.1.75/qinban-0.1.75-android-universal.apk)
+
 ## 2026-12-09 跨端指标版 0.1.74（构建76）
 
 [下载通用APK](https://ccqspace.site/pd-rehab/assets/app-releases/0.1.74-76/qinban-0.1.74-android-universal.apk)。包名com.pianoforparkinson.piano_practice，保留原签名，可覆盖同签名较低构建号；本轮尚未进行真机覆盖安装验收。
@@ -79,7 +85,7 @@ Android 内测版通用 APK 约 635.6 MiB，支持 ARM64、ARMv7 和 x86_64，�
 - **双端互联**通过「设置 → 我的账号与同步」查看状态，使用本人账号自动关联患者档案并同步记录。[双端交接说明](CROSS_CLIENT_INTEGRATION_HANDOFF.md) · [接口协议](cross_client_openapi_integration.json)
 - **布局适配**覆盖练习与记录分类、钢琴曲目列表和计划表单，并修复相邻琴键遮挡按键粒子的问题。[0.1.59 更新说明](docs/2026-11-03-0.1.59-更新说明.md)
 
-旧版安装包仍可在历史 Release 查阅。当前三门课程十段视频均在线播放并自动缓存，视频不随 APK 打包；Fandango 已从当前课程移除，历史记录保留。不提供主动下载或后台下载任务。[当前资源说明](assets/video/README.md) · [0.1.56 历史 Release](https://github.com/CapriChris/PianoForParkinson/releases/tag/v0.1.56)
+旧版安装包可在历史 Release 查阅。当前 8 门医院康复视频均按需在线播放并自动缓存，视频不随 APK 打包。旧版课程保留兼容播放入口，历史训练仍可按原记录回看。[当前资源说明](assets/video/README.md) · [0.1.56 历史 Release](https://github.com/CapriChris/PianoForParkinson/releases/tag/v0.1.56)
 
 ## 0.1.56 舞蹈、训练计划与统一记录
 
