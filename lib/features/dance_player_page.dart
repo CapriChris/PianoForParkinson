@@ -492,6 +492,10 @@ class _DancePlayerPageState extends State<DancePlayerPage>
       'version': 2,
       'content_id': course.id,
       'content_version': 1,
+      'metric_context_version': 'dance-playback-context-v1',
+      'playback_rates_permille': {
+        for (final ledger in ledgers) ...ledger.observedRatesPermille,
+      }.toList()..sort(),
       'title': course.localizedTitle(c.chinese),
       'title_zh': course.title,
       'title_en': course.titleEn,
@@ -510,6 +514,7 @@ class _DancePlayerPageState extends State<DancePlayerPage>
         for (var i = 0; i < course.parts.length; i++)
           {
             'part_id': course.parts[i].id,
+            'playback_rates_permille': ledgers[i].observedRatesPermille,
             'title': dancePartTitle(course.parts[i], c.chinese),
             'active_ms': ledgers[i].activeMs,
             'covered_ms': ledgers[i].coveredMs,
@@ -534,6 +539,7 @@ class _DancePlayerPageState extends State<DancePlayerPage>
         builder: (_) => DanceResultPage(
           c: c,
           record: record,
+          course: course,
           saveRecord: widget.saveRecord,
         ),
       ),
@@ -605,7 +611,7 @@ class _DancePlayerPageState extends State<DancePlayerPage>
           ? null
           : AppBar(
               leading: BackButton(onPressed: requestExit),
-              title: Text(c.text('舞蹈跟练', 'Dance practice')),
+              title: Text(course.localizedTitle(c.chinese)),
               actions: [CaptureIndicator(capture: widget.capture)],
             ),
       body: fullscreen

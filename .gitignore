@@ -80,3 +80,4 @@ app.*.map.json
 !/assets/video/manifest.json
 
 !/assets/video/remote_manifest.json
+!/assets/video/hospital_catalogue.json

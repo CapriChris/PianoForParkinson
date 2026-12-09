@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "resourceVersion": "hospital-20261207",
+  "access": "public-read-only",
+  "courses": [
+    {
+      "courseId": "hospital-01",
+      "titleZh": "第一节面部运动",
+      "titleEn": "Lesson 1: Facial exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-01-action.jpg",
+      "partIds": [
+        "hospital-01"
+      ]
+    },
+    {
+      "courseId": "hospital-02",
+      "titleZh": "第二节颈部",
+      "titleEn": "Lesson 2: Neck exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-02-action.jpg",
+      "partIds": [
+        "hospital-02"
+      ]
+    },
+    {
+      "courseId": "hospital-03",
+      "titleZh": "第三节上肢",
+      "titleEn": "Lesson 3: Upper limb exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-03-action.jpg",
+      "partIds": [
+        "hospital-03"
+      ]
+    },
+    {
+      "courseId": "hospital-04",
+      "titleZh": "第四节手部",
+      "titleEn": "Lesson 4: Hand exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-04-action.jpg",
+      "partIds": [
+        "hospital-04"
+      ]
+    },
+    {
+      "courseId": "hospital-05",
+      "titleZh": "第五节下肢运动",
+      "titleEn": "Lesson 5: Lower limb exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-05-action.jpg",
+      "partIds": [
+        "hospital-05"
+      ]
+    },
+    {
+      "courseId": "hospital-06",
+      "titleZh": "健脑手指操",
+      "titleEn": "Finger coordination exercises",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-06-action.jpg",
+      "partIds": [
+        "hospital-06"
+      ]
+    },
+    {
+      "courseId": "hospital-07",
+      "titleZh": "良肢位摆放",
+      "titleEn": "Therapeutic positioning",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-07-action.jpg",
+      "partIds": [
+        "hospital-07"
+      ]
+    },
+    {
+      "courseId": "hospital-08",
+      "titleZh": "脑卒中患者康复训练技术",
+      "titleEn": "Stroke rehabilitation techniques",
+      "language": "zh",
+      "posterUrl": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-08-action.jpg",
+      "partIds": [
+        "hospital-08"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "courseId": "hospital-01",
+      "partId": "hospital-01",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-01.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-01.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 10077608,
+      "sha256": "2c0dbdbd6e973eacfe863b8502bb11c42187390f02dc44ec404166cb021083ae",
+      "durationSeconds": 191.791667,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-02",
+      "partId": "hospital-02",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-02.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-02.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 8885392,
+      "sha256": "cda13e54b9c6b414440340b5aa8c62e3ab2fcc14b3408171533611176168b38f",
+      "durationSeconds": 151.583333,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-03",
+      "partId": "hospital-03",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-03.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-03.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 10029013,
+      "sha256": "9db633009c28cbaef283766e9da88fa48850ed3bc9b128a72f88e990786628cc",
+      "durationSeconds": 189.666667,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-04",
+      "partId": "hospital-04",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-04.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-04.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 8326554,
+      "sha256": "7755e66025e129a7c52e9e5b28d897e65d141952677990e2975306f2a29aeba6",
+      "durationSeconds": 153.5,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-05",
+      "partId": "hospital-05",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-05.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-05.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 10796173,
+      "sha256": "bba0fb211c7cc8cbac7e612c9eb744d6c932f7c8cb814febc9acac8171c5acea",
+      "durationSeconds": 178.916667,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-06",
+      "partId": "hospital-06",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-06.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-06.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 18693113,
+      "sha256": "3464c331763a7702622126f89f1a5bf664952bfcc7f0cf3d09ea91ad1dd088b5",
+      "durationSeconds": 307.750326,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-07",
+      "partId": "hospital-07",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-07.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-07.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 17400326,
+      "sha256": "084108e89396df0077bbfb3e3c430ba0158a5c931c0361cae57c117bd6694bbc",
+      "durationSeconds": 201.088,
+      "videoCodec": "h264"
+    },
+    {
+      "courseId": "hospital-08",
+      "partId": "hospital-08",
+      "resourceVersion": "hospital-20261207",
+      "fileName": "hospital-08.mp4",
+      "url": "https://ccqspace.site/pd-rehab/assets/dance/hospital-20261207/hospital-08.mp4",
+      "mimeType": "video/mp4",
+      "bytes": 23643831,
+      "sha256": "adcc247002792e7d78ffce585db44f51ea8c85829b4536d738d85a940699c324",
+      "durationSeconds": 335.168,
+      "videoCodec": "h264"
+    }
+  ]
+}

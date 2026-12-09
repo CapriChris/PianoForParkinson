@@ -1,7 +1,7 @@
 name: piano_practice
 description: 琴伴 — internal Android prototype for piano practice.
 publish_to: none
-version: 0.1.73+74
+version: 0.1.74+76
 environment:
   sdk: '>=3.13.5 <4.0.0'
 dependencies:
@@ -40,3 +40,4 @@ flutter:
     - assets/ui_images/
     - assets/images/42-auth-shared-header.png
     - assets/video/remote_manifest.json
+    - assets/video/hospital_catalogue.json

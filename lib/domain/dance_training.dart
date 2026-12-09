@@ -1,6 +1,8 @@
 /// Accumulates only observed playback; seeks and buffering never fill gaps.
 class PlaybackLedger {
   int activeMs = 0;
+  final Set<int> _observedRates = {};
+  List<int> get observedRatesPermille => _observedRates.toList()..sort();
   final List<(int, int)> _ranges = [];
   void observe({
     required int from,
@@ -10,13 +12,16 @@ class PlaybackLedger {
     required bool playing,
   }) {
     final delta = to - from;
-    if (!playing ||
+    if (!speed.isFinite ||
+        speed <= 0 ||
+        !playing ||
         wallMs <= 0 ||
         wallMs > 1500 ||
         delta <= 0 ||
         delta > wallMs * speed * 1.5 + 150) {
       return;
     }
+    _observedRates.add((speed * 1000).round());
     activeMs += (delta / speed).round().clamp(0, wallMs);
     _ranges.add((from, to));
     _ranges.sort((a, b) => a.$1.compareTo(b.$1));
@@ -41,8 +46,31 @@ const danceTitle = 'Fandango · 舞蹈跟练';
 const danceAsset = 'assets/video/fandango-lesson-4.webm';
 
 class DancePart {
-  const DancePart(this.id, this.title, this.asset);
+  const DancePart(
+    this.id,
+    this.title,
+    this.asset, {
+    this.titleEn,
+    this.resource,
+  });
   final String id, title, asset;
+  final String? titleEn;
+  final DanceVideoResource? resource;
+}
+
+class DanceVideoResource {
+  const DanceVideoResource({
+    required this.courseId,
+    required this.partId,
+    required this.version,
+    required this.uri,
+    required this.bytes,
+    required this.sha256,
+  });
+  final String courseId, partId, version, sha256;
+  final Uri uri;
+  final int bytes;
+  String get cacheKey => '$courseId/$partId/$version/$sha256';
 }
 
 class DanceCourse {
@@ -53,13 +81,15 @@ class DanceCourse {
     required this.parts,
     required this.credits,
     required this.creditsEn,
+    this.language = 'zh',
+    this.posterUrl,
   });
   final String id, title, titleEn, credits, creditsEn;
   final List<DancePart> parts;
+  final String language;
+  final String? posterUrl;
   String localizedTitle(bool chinese) => chinese ? title : titleEn;
   String localizedCredits(bool chinese) => chinese ? credits : creditsEn;
-  String get posterUrl =>
-      'https://ccqspace.site/pd-rehab/assets/dance/v2/poster-$id.jpg';
 }
 
 const chineseDanceCourse = DanceCourse(
@@ -78,6 +108,7 @@ const brainAndBodyCourse = DanceCourse(
   id: 'brain-and-body',
   title: '身心协调',
   titleEn: 'Brain and Body',
+  language: 'en',
   parts: [
     DancePart(
       'brain-and-body-1',
@@ -107,6 +138,7 @@ const moveAndShoutCourse = DanceCourse(
   id: 'move-and-shout',
   title: '律动与发声',
   titleEn: 'Move and Shout',
+  language: 'en',
   parts: [
     DancePart(
       'move-and-shout-1',
@@ -135,7 +167,7 @@ const danceCourses = [
 // Default selection is stable when the interface language changes.
 DanceCourse danceCourseFor(bool chinese) => chineseDanceCourse;
 String dancePartTitle(DancePart part, bool chinese) =>
-    chinese ? part.title : 'Part ${part.id.split('-').last}';
+    chinese ? part.title : part.titleEn ?? 'Part ${part.id.split('-').last}';
 
 String localDay(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

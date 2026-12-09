@@ -21,13 +21,24 @@ final class DanceCacheChannel {
     MethodChannel channel = new MethodChannel(messenger, "piano_training/dance_media_cache/v1");
     Handler main = new Handler(Looper.getMainLooper());
     channel.setMethodCallHandler((call, reply) -> {
-      if (!"status".equals(call.method)) { reply.notImplemented(); return; }
-      String part = call.argument("partId");
+      if (!"status".equals(call.method) && !"registerCatalogue".equals(call.method)) {
+        reply.notImplemented(); return;
+      }
       VERIFY.execute(() -> {
         try {
+          if ("registerCatalogue".equals(call.method)) {
+            DanceMediaCache.registerCatalogue(call.argument("json"));
+            main.post(() -> reply.success(true));
+            return;
+          }
+          String part = call.argument("partId");
+          String key = call.argument("resourceKey");
+          DanceMediaCache.Resource resource =
+              DanceMediaCache.findResource(context, key == null ? part : key);
+          if (resource == null || !resource.part.equals(part)) {
+            throw new IOException("Unknown teaching part");
+          }
           DanceMediaCache manager = DanceMediaCache.get(context);
-          DanceMediaCache.Resource resource = manager.catalogue.get(part);
-          if (resource == null) throw new IOException("Unknown teaching part");
           Map<String, Object> result = manager.status(resource);
           ConnectivityManager connection = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
           // Without ACCESS_NETWORK_STATE, conservatively show the metered warning.

@@ -10,6 +10,7 @@ import '../data/training_schedule_repository.dart';
 import '../platform/plan_reminders.dart';
 import '../integration/training_capture.dart';
 import '../platform/assistant_gateway.dart';
+import '../platform/dance_catalogue_repository.dart';
 import '../domain/contracts.dart';
 import '../domain/piano_piece.dart';
 import '../domain/cognitive_tasks.dart';
@@ -27,6 +28,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final PracticeRepository repository;
   final platform = PlatformService();
   final AssistantGateway assistant;
+  final DanceCatalogueRepository danceCatalogue;
   final assistantConversations = AssistantConversationStore();
   TrainingCaptureService? _captures;
   TrainingCaptureService get captures =>
@@ -108,12 +110,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     Clock? clock,
     PracticeRepository? repository,
     AssistantGateway? assistant,
+    DanceCatalogueRepository? danceCatalogue,
     this.databaseSubdirectory,
     this.accountApi,
     this.onSignOut,
     this.onAccountInvalidated,
   }) : clock = clock ?? MonotonicClock(),
        assistant = assistant ?? AssistantGateway.fromEnvironment(),
+       danceCatalogue = danceCatalogue ?? DanceCatalogueRepository.shared,
        repository = repository ?? PracticeRepository() {
     if (databaseSubdirectory != null &&
         !RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(databaseSubdirectory!)) {

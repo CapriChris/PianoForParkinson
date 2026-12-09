@@ -44,7 +44,7 @@ void main() {
         final patient = await api.request(
           'POST',
           '/patients',
-          data: {'name': 'Local sync QA', 'sex': 'UNKNOWN'},
+          data: {'name': 'Local sync QA', 'sex': 'MALE'},
         );
         final id = patient['id'] as String;
         final dir = await Directory.systemTemp.createTemp('pd-live-sync-');
@@ -118,6 +118,25 @@ void main() {
                 .map((r) => r['source_record_id']),
             unorderedEquals(['dance-one', 'dance-two']),
           );
+          final metricSeries = await api.request(
+            'GET',
+            '/integration/v1/metric-series',
+            query: {'patient_id': id},
+          );
+          final metricRows = metricSeries['items'] as List;
+          expect(metricRows, hasLength(2));
+          for (final record in metricRows) {
+            final active = (record['metrics'] as List).singleWhere(
+              (m) => m['key'] == 'dance.playback_duration',
+            );
+            expect(active['value'], 30);
+            final detail = await api.request(
+              'GET',
+              '/integration/v1/records/${record['record_id']}/metrics',
+              query: {'patient_id': id},
+            );
+            expect(detail['definition_version'], 'app-native-adapter-v1');
+          }
           final plans = await api.request(
             'GET',
             '/integration/v1/plans',

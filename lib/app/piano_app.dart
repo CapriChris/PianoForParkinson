@@ -31,6 +31,7 @@ import '../features/piano_pieces_page.dart';
 import '../features/dance_page.dart';
 import '../features/dance_result_page.dart';
 import '../domain/dance_training.dart';
+import '../domain/practice_catalog.dart';
 import '../features/plans_page.dart';
 import '../platform/plan_reminders.dart';
 import '../features/reminder_setup_page.dart';
@@ -517,8 +518,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             'Ask the AI assistant, see today’s recommendation, or explore more training.',
           ),
           c.text(
-            '这里选择弹奏训练、舞蹈教学和特色练习。入门教学完成后可在设置中复习。',
-            'Choose piano, dance or special exercises. Completed introductory lessons remain available in Settings.',
+            '这里选择弹奏训练、康复视频和特色练习。入门教学完成后可在设置中复习。',
+            'Choose piano practice, rehabilitation videos or special exercises. Completed introductory lessons remain available in Settings.',
           ),
           c.text(
             '在这里安排训练日期和提醒，帮助自己按计划练习。',
@@ -710,7 +711,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget lessonsEntry() => PracticeCard(
     icon: Icons.school_outlined,
-    title: c.text('入门教学', 'Introductory lessons'),
+    title: PracticeGroup.introduction.title(c.chinese),
     subtitle: c.text('从零开始，打好基础', 'Start with keys, pitch and beat'),
     artwork: '21-practice-intro.png',
     onTap: () => Navigator.push(
@@ -722,7 +723,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget danceEntry() => PracticeCard(
     icon: Icons.accessibility_new,
     artwork: '36-practice-dance.png',
-    title: c.text('舞蹈教学', 'Dance lessons'),
+    title: PracticeGroup.rehabilitation.title(c.chinese),
     subtitle: c.text('跟随视频，按自己的节奏活动', 'Move with a video at your own pace'),
     onTap: () => Navigator.push(
       context,
@@ -732,7 +733,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget piecesEntry() => PracticeCard(
     icon: Icons.piano_outlined,
-    title: c.text('弹奏训练', 'Piano training'),
+    title: PracticeGroup.piano.title(c.chinese),
     artwork: '13-open-score.png',
     subtitle: c.text('选择喜欢的乐曲弹奏', 'Choose a piece and start playing'),
     onTap: () => Navigator.push(
@@ -884,54 +885,55 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget specialEntry() => PracticeCard(
     key: const ValueKey('special-practices'),
     icon: Icons.auto_awesome_outlined,
-    title: c.text('特色练习', 'Special exercises'),
+    title: PracticeGroup.special.title(c.chinese),
     subtitle: c.text('探索旋律、节奏与双手协作', 'Explore melody, rhythm and coordination'),
     artwork: '21-practice-intro.png',
     onTap: () => Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(c.text('特色练习', 'Special exercises'))),
+          appBar: AppBar(title: Text(PracticeGroup.special.title(c.chinese))),
           body: QinPageList(maxWidth: 1120, children: [directory()]),
         ),
       ),
     ),
   );
 
+  Widget practiceEntry(PracticeGroup group) => switch (group) {
+    PracticeGroup.introduction => lessonsEntry(),
+    PracticeGroup.piano => piecesEntry(),
+    PracticeGroup.rehabilitation => danceEntry(),
+    PracticeGroup.special => specialEntry(),
+  };
+
   Widget directory() {
-    final entries = <(String, IconData, String)>[
-      (
-        'G1_MEMORY',
+    final presentation = <String, (IconData, String)>{
+      'G1_MEMORY': (
         Icons.queue_music_outlined,
         c.text('听一段旋律，尝试弹出', 'Try to play what you hear'),
       ),
-      (
-        'G2_INHIBITION',
+      'G2_INHIBITION': (
         Icons.pause_circle_outline,
         c.text('跟随提示，准确弹奏', 'Follow the prompts and play'),
       ),
-      ('G3_SWITCH', Icons.swap_horiz, c.text('按规则弹奏', 'Play by the rules')),
-      (
-        'S1_GUIDED',
+      'G3_SWITCH': (Icons.swap_horiz, c.text('按规则弹奏', 'Play by the rules')),
+      'S1_GUIDED': (
         Icons.music_note_outlined,
         c.text('弹奏一小段旋律', 'Play a short melody'),
       ),
-      (
-        'S2_RHYTHM',
+      'S2_RHYTHM': (
         Icons.av_timer_outlined,
         c.text('在稳定的节拍中前进', 'Advance in steady tempo'),
       ),
-      (
-        'M1_ALTERNATE',
+      'M1_ALTERNATE': (
         Icons.swap_horiz,
         c.text('跟随节拍，交替弹奏', 'Follow the beat, alternate playing'),
       ),
-      (
-        'M2_DUAL_ZONE',
+      'M2_DUAL_ZONE': (
         Icons.pan_tool_alt_outlined,
         c.text('左右手的默契练习', 'Two-hand coordination practice'),
       ),
-    ];
+    };
     return LayoutBuilder(
       builder: (context, size) {
         final columns =
@@ -944,15 +946,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           spacing: 16,
           runSpacing: 16,
           children: [
-            for (final entry in entries)
+            for (final id in exerciseIds)
               SizedBox(
                 width: width,
                 child: PracticeCard(
-                  artwork: qinPracticeImage(entry.$1),
-                  icon: entry.$2,
-                  title: taskTitle(entry.$1, c.chinese),
-                  subtitle: entry.$3,
-                  onTap: () => open(entry.$1),
+                  artwork: qinPracticeImage(id),
+                  icon: presentation[id]?.$1 ?? Icons.music_note_outlined,
+                  title: taskTitle(id, c.chinese),
+                  subtitle: presentation[id]?.$2,
+                  onTap: () => open(id),
                 ),
               ),
           ],
@@ -1096,15 +1098,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                           saveNotice(),
                                           const SizedBox(height: 16),
                                         ],
-                                        if (!c.allIntroLessonsCompleted) ...[
-                                          lessonsEntry(),
-                                          const SizedBox(height: 16),
-                                        ],
-                                        piecesEntry(),
-                                        const SizedBox(height: 16),
-                                        danceEntry(),
-                                        const SizedBox(height: 16),
-                                        specialEntry(),
+                                        for (final group
+                                            in PracticeGroup.values)
+                                          if (group !=
+                                                  PracticeGroup.introduction ||
+                                              !c.allIntroLessonsCompleted) ...[
+                                            practiceEntry(group),
+                                            if (group !=
+                                                PracticeGroup.values.last)
+                                              const SizedBox(height: 16),
+                                          ],
                                       ],
                                     ),
                                   ),
@@ -1194,6 +1197,9 @@ class PracticeCard extends StatelessWidget {
     this.highlighted = false,
     this.eyebrow,
     this.completed = false,
+    this.posterUrl,
+    this.posterCrop,
+    this.verticalPadding = 14,
   });
   final IconData icon;
   final String title;
@@ -1203,6 +1209,9 @@ class PracticeCard extends StatelessWidget {
   final bool highlighted;
   final String? eyebrow;
   final bool completed;
+  final String? posterUrl;
+  final QinPosterCrop? posterCrop;
+  final double verticalPadding;
   @override
   Widget build(BuildContext context) {
     final contrast = context.qin.highContrast;
@@ -1249,15 +1258,22 @@ class PracticeCard extends StatelessWidget {
                     140.0,
                   ),
                   child: Stack(
-                    fit: StackFit.expand,
                     children: [
-                      Image.asset(
-                        'assets/ui_images/${artwork.replaceAll('.png', '.webp')}',
-                        fit: BoxFit.cover,
-                        cacheWidth: 360,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) =>
-                            Center(child: Icon(icon, color: foreground)),
+                      // The poster uses the row height without contributing to it.
+                      Positioned.fill(
+                        child: qinCoursePoster(
+                          posterUrl,
+                          Image.asset(
+                            'assets/ui_images/${artwork.replaceAll('.png', '.webp')}',
+                            fit: BoxFit.cover,
+                            cacheWidth: 360,
+                            excludeFromSemantics: true,
+                            errorBuilder: (_, _, _) =>
+                                Center(child: Icon(icon, color: foreground)),
+                          ),
+                          fit: BoxFit.cover,
+                          crop: posterCrop,
+                        ),
                       ),
                     ],
                   ),
@@ -1269,9 +1285,9 @@ class PracticeCard extends StatelessWidget {
                 ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 14,
+                    vertical: verticalPadding,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1685,18 +1701,16 @@ class HistoryList extends StatefulWidget {
 class _HistoryListState extends State<HistoryList> {
   AppController get c => widget.c;
   VoidCallback? get onPractice => widget.onPractice;
-  String category = 'recent';
+  static const _allHistory = 'recent';
+  String category = _allHistory;
   bool searching = false;
 
   List<Json> get visibleHistory => c.history
       .where(
-        (record) => switch (category) {
-          'exercises' =>
-            record['task_id'] != 'PIANO_PIECE' && record['task_id'] != 'DANCE',
-          'pieces' => record['task_id'] == 'PIANO_PIECE',
-          'dance' => record['task_id'] == 'DANCE',
-          _ => true,
-        },
+        (record) =>
+            category == _allHistory ||
+            PracticeGroup.forHistoryTask(record['task_id']).planKind ==
+                category,
       )
       .toList();
 
@@ -1722,7 +1736,7 @@ class _HistoryListState extends State<HistoryList> {
   Future<void> refresh() async {
     await c.refreshHistory();
     if (mounted &&
-        category != 'recent' &&
+        category != _allHistory &&
         visibleHistory.isEmpty &&
         c.historyHasMore) {
       await loadMoreMatching();
@@ -1734,10 +1748,9 @@ class _HistoryListState extends State<HistoryList> {
     selected: category,
     onSelected: (value) => setState(() => category = value),
     entries: [
-      ('recent', c.text('全部', 'All'), c.text('全部', 'All')),
-      ('exercises', c.text('钢琴练习', 'Piano exercises'), c.text('练习', 'Piano')),
-      ('pieces', c.text('弹奏训练', 'Piano training'), c.text('曲目', 'Pieces')),
-      ('dance', c.text('舞蹈训练', 'Dance training'), c.text('舞蹈', 'Dance')),
+      (_allHistory, c.text('全部', 'All'), c.text('全部', 'All')),
+      for (final group in PracticeGroup.schedulable)
+        (group.planKind!, group.title(c.chinese), group.shortTitle(c.chinese)),
     ],
   );
 
@@ -1784,7 +1797,7 @@ class _HistoryListState extends State<HistoryList> {
     builder: (context, _) => LayoutBuilder(
       builder: (context, bounds) {
         final entries = visibleHistory;
-        if (category != 'recent' &&
+        if (category != _allHistory &&
             entries.isEmpty &&
             c.historyHasMore &&
             !c.historyLoading &&
@@ -1793,7 +1806,7 @@ class _HistoryListState extends State<HistoryList> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted &&
                 !searching &&
-                category != 'recent' &&
+                category != _allHistory &&
                 visibleHistory.isEmpty) {
               unawaited(loadMoreMatching());
             }

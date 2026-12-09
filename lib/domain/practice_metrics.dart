@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'contracts.dart';
+import 'common_timing_metrics.dart';
 import 'cognitive_tasks.dart';
 
 /// Integer-only statistics. An empty sample is unknown, never zero latency.
@@ -209,6 +210,29 @@ class PracticeMetrics {
     }
     return {
       'version': version,
+      'common_timing': {
+        'definition_version': 'common-timing-v1',
+        'input_source': 'TOUCH',
+        'hand_identity': 'KEY_ZONE_ONLY',
+        'response_hit': commonTimingStatistics(
+          results
+              .where((r) => r['outcome'] == 'HIT' && r['rt_us'] is int)
+              .map((r) => r['rt_us'] as int),
+        ),
+        'beat_signed': commonTimingStatistics(beatErrors, includeCv: false),
+        'beat_absolute': commonTimingStatistics(beatErrors.map((v) => v.abs())),
+        'hold_valid': commonTimingStatistics(holds),
+        'dual_signed': commonTimingStatistics(
+          results
+              .where(
+                (r) => r['left_down_us'] is int && r['right_down_us'] is int,
+              )
+              .map(
+                (r) => (r['right_down_us'] as int) - (r['left_down_us'] as int),
+              ),
+          includeCv: false,
+        ),
+      },
       'sample_counts': {
         'valid': results.length,
         'interrupted': attempts

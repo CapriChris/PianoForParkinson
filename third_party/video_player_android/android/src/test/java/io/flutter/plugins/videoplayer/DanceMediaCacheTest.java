@@ -276,4 +276,35 @@ public class DanceMediaCacheTest {
     assertEquals(Collections.singletonMap("Authorization", "test"), DanceMediaCache.stripHeader(headers));
     assertEquals(2, headers.size());
   }
+
+  private String dynamicItem(String version) throws Exception {
+    var item = new org.json.JSONObject();
+    item.put("courseId", "hospital-01").put("partId", "hospital-01")
+        .put("resourceVersion", version).put("fileName", "hospital-01.mp4")
+        .put("url", "https://ccqspace.site/pd-rehab/assets/dance/" + version + "/hospital-01.mp4")
+        .put("bytes", media.length).put("sha256", resource.sha256)
+        .put("durationSeconds", 191.79).put("videoCodec", "h264").put("mimeType", "video/mp4");
+    var course = new org.json.JSONObject().put("courseId", "hospital-01")
+        .put("partIds", new org.json.JSONArray().put("hospital-01"));
+    return new org.json.JSONObject().put("schemaVersion", 1)
+        .put("access", "public-read-only").put("resourceVersion", version)
+        .put("items", new org.json.JSONArray().put(item))
+        .put("courses", new org.json.JSONArray().put(course)).toString();
+  }
+
+  @Test public void registersHospitalIdentitiesAndRetainsActiveSnapshot() throws Exception {
+    String first = dynamicItem("hospital-20261207");
+    String next = dynamicItem("hospital-20261208");
+    var firstResource = DanceMediaCache.parseDynamicCatalogue(first).values().iterator().next();
+    var nextResource = DanceMediaCache.parseDynamicCatalogue(next).values().iterator().next();
+    assertNotEquals(firstResource.key(), nextResource.key());
+    DanceMediaCache.registerCatalogue(first);
+    assertThrows(IOException.class, () -> DanceMediaCache.registerCatalogue(
+        next.replace("hospital-01.mp4", "../hospital-01.mp4")));
+    assertThrows(IOException.class, () -> DanceMediaCache.registerCatalogue(
+        next.replace("\"partIds\":[\"hospital-01\"]", "\"partIds\":[\"other\"]")));
+    DanceMediaCache.registerCatalogue(next);
+    assertEquals(firstResource.url, DanceMediaCache.findResource(null, firstResource.key()).url);
+    assertEquals(nextResource.url, DanceMediaCache.findResource(null, nextResource.key()).url);
+  }
 }

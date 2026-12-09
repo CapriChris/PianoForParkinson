@@ -20,12 +20,13 @@ import org.json.*;
 @UnstableApi
 final class DanceMediaCache {
   static final String HEADER = "X-PQ-Dance-Part";
+  private static final String MEDIA_ROOT = "https://ccqspace.site/pd-rehab/assets/dance/";
   private static final long MAX_BYTES = 1024L * 1024 * 1024;
   private static DanceMediaCache shared;
   private static Map<String, Resource> packagedCatalogue;
+  private static volatile Map<String, Resource> registered = Collections.emptyMap();
   private final SimpleCache cache;
   private final DanceCacheEvictor evictor;
-  final Map<String, Resource> catalogue = new HashMap<>();
 
   static final class Resource {
     final String course, part, version, url, sha256;
@@ -42,12 +43,10 @@ final class DanceMediaCache {
   static synchronized DanceMediaCache get(Context context) throws IOException {
     if (shared != null) return shared;
     Context app = context.getApplicationContext();
-    Map<String, Resource> entries = loadCatalogue(app);
     File directory = new File(app.getNoBackupFilesDir(), "dance-stream-cache-v1");
     DanceCacheEvictor evictor = new DanceCacheEvictor(MAX_BYTES, app.getNoBackupFilesDir()::getUsableSpace);
     DanceMediaCache result = new DanceMediaCache(new SimpleCache(directory,
         evictor, new StandaloneDatabaseProvider(app)), evictor);
-    result.catalogue.putAll(entries);
     shared = result;
     return result;
   }
@@ -96,6 +95,86 @@ final class DanceMediaCache {
     } catch (JSONException e) { throw new IOException("Invalid teaching catalogue", e); }
   }
 
+  private static boolean validToken(String value) {
+    return value.matches("[a-z0-9][a-z0-9_-]{0,63}");
+  }
+
+  static Map<String, Resource> parseDynamicCatalogue(String json) throws IOException {
+    if (json == null || json.getBytes(StandardCharsets.UTF_8).length > 64 * 1024) {
+      throw new IOException("Invalid teaching catalogue size");
+    }
+    try {
+      JSONObject root = new JSONObject(json);
+      if (!Integer.valueOf(1).equals(root.get("schemaVersion"))
+          || !"public-read-only".equals(root.get("access"))
+          || !validToken(root.getString("resourceVersion"))) {
+        throw new IOException("Unknown teaching catalogue schema");
+      }
+      JSONArray items = root.getJSONArray("items");
+      JSONArray courses = root.getJSONArray("courses");
+      if (items.length() == 0 || courses.length() == 0) throw new IOException("Empty teaching catalogue");
+      Map<String, Resource> byPart = new HashMap<>();
+      for (int i = 0; i < items.length(); i++) {
+        JSONObject item = items.getJSONObject(i);
+        Object bytes = item.get("bytes");
+        String file = item.getString("fileName");
+        if (!(bytes instanceof Integer || bytes instanceof Long)) {
+          throw new IOException("Invalid teaching resource size");
+        }
+        Resource resource = new Resource(
+            item.getString("courseId"), item.getString("partId"), item.getString("resourceVersion"),
+            item.getString("url"), ((Number) bytes).longValue(), item.getString("sha256"));
+        double duration = item.getDouble("durationSeconds");
+        if (!validToken(resource.course) || !validToken(resource.part) || !validToken(resource.version)
+            || !file.matches("[a-z0-9][a-z0-9_-]{0,95}\\.mp4")
+            || !resource.url.equals(MEDIA_ROOT + resource.version + "/" + file)
+            || resource.bytes <= 0 || resource.bytes > MAX_BYTES
+            || !resource.sha256.matches("[0-9a-f]{64}")
+            || !"video/mp4".equals(item.get("mimeType")) || !"h264".equals(item.get("videoCodec"))
+            || !Double.isFinite(duration) || duration <= 0
+            || byPart.put(resource.part, resource) != null) {
+          throw new IOException("Invalid teaching resource identity");
+        }
+      }
+      Set<String> courseIds = new HashSet<>();
+      Map<String, Resource> entries = new HashMap<>();
+      for (int i = 0; i < courses.length(); i++) {
+        JSONObject course = courses.getJSONObject(i);
+        String id = course.getString("courseId");
+        JSONArray parts = course.getJSONArray("partIds");
+        if (!validToken(id) || !courseIds.add(id) || parts.length() == 0) {
+          throw new IOException("Invalid teaching course");
+        }
+        for (int j = 0; j < parts.length(); j++) {
+          Resource resource = byPart.remove(parts.getString(j));
+          if (resource == null || !id.equals(resource.course)) {
+            throw new IOException("Invalid teaching course part");
+          }
+          entries.put(resource.key(), resource);
+        }
+      }
+      if (!byPart.isEmpty()) throw new IOException("Unreferenced teaching resource");
+      return entries;
+    } catch (JSONException e) { throw new IOException("Invalid teaching catalogue", e); }
+  }
+
+  static synchronized void registerCatalogue(String json) throws IOException {
+    Map<String, Resource> next = new HashMap<>(registered);
+    for (Resource resource : parseDynamicCatalogue(json).values()) {
+      Resource previous = next.put(resource.key(), resource);
+      if (previous != null && (previous.bytes != resource.bytes || !previous.url.equals(resource.url))) {
+        throw new IOException("Teaching resource identity changed without a new key");
+      }
+    }
+    // In-flight controllers and open preparation pages may still use their original snapshot.
+    registered = Collections.unmodifiableMap(next);
+  }
+
+  static Resource findResource(Context context, String identifier) throws IOException {
+    Resource resource = registered.get(identifier);
+    return resource != null ? resource : loadCatalogue(context).get(identifier);
+  }
+
   static Map<String, String> stripHeader(Map<String, String> headers) {
     Map<String, String> clean = new HashMap<>();
     for (Map.Entry<String, String> item : headers.entrySet()) {
@@ -111,7 +190,7 @@ final class DanceMediaCache {
     }
     if (part == null) return false;
     try {
-      Resource resource = loadCatalogue(context).get(part);
+      Resource resource = findResource(context, part);
       return resource != null && resource.url.equals(url);
     } catch (IOException | RuntimeException e) { return false; }
   }
@@ -124,9 +203,8 @@ final class DanceMediaCache {
     }
     if (part == null) return upstream;
     try {
-      DanceMediaCache manager = get(context);
-      Resource r = manager.catalogue.get(part);
-      return r != null && r.url.equals(url) ? manager.factory(r, upstream) : upstream;
+      Resource r = findResource(context, part);
+      return r != null && r.url.equals(url) ? get(context).factory(r, upstream) : upstream;
     } catch (IOException | RuntimeException e) { return upstream; } // Fail closed to uncached playback.
   }
 
@@ -254,6 +332,9 @@ final class DanceMediaCache {
       DataSpec bounded = spec.buildUpon().setLength(remaining).setHttpRequestHeaders(stripHeader(spec.httpRequestHeaders)).build();
       try {
         long actual = upstream.open(bounded);
+        if (resource.url.startsWith(MEDIA_ROOT) && !spec.uri.equals(upstream.getUri())) {
+          throw new IOException("Teaching resource redirected");
+        }
         Map<String, List<String>> headers = upstream.getResponseHeaders();
         String range = header(headers, "Content-Range"), length = header(headers, "Content-Length");
         if (range != null) {

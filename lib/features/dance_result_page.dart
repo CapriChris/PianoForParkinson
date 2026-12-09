@@ -24,12 +24,14 @@ class DanceResultPage extends StatefulWidget {
     super.key,
     required this.c,
     required this.record,
+    this.course,
     this.saveRecord,
     this.alreadySaved = false,
     this.showAssistant = true,
   });
   final AppController c;
   final Json record;
+  final DanceCourse? course;
   final Future<void> Function(Json)? saveRecord;
   final bool alreadySaved;
   final bool showAssistant;
@@ -41,10 +43,21 @@ class _DanceResultPageState extends State<DanceResultPage> {
   bool saving = false, allowLeave = false;
   late bool saved = widget.alreadySaved;
   AppController get c => widget.c;
+  DanceCourse? get replayCourse =>
+      widget.course ??
+      c.danceCatalogue.findCourse(widget.record['content_id'] as String?) ??
+      (widget.record['content_id'] == null ? chineseDanceCourse : null);
   @override
   void initState() {
     super.initState();
     if (!saved) unawaited(save());
+    if (replayCourse == null) {
+      unawaited(
+        c.danceCatalogue.refresh().then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
+    }
   }
 
   Future<void> save() async {
@@ -252,6 +265,7 @@ class _DanceResultPageState extends State<DanceResultPage> {
 
   @override
   Widget build(BuildContext context) {
+    final course = replayCourse;
     final r = widget.record;
     final parts = List<Json>.from(r['parts'] as List? ?? []);
     final short = qinShortLandscape(context);
@@ -301,13 +315,16 @@ class _DanceResultPageState extends State<DanceResultPage> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.asset(
-                        'assets/ui_images/$artwork',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.centerLeft,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) =>
-                            ColoredBox(color: context.qin.background),
+                      qinCoursePoster(
+                        course?.posterUrl,
+                        Image.asset(
+                          'assets/ui_images/$artwork',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.centerLeft,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) =>
+                              ColoredBox(color: context.qin.background),
+                        ),
                       ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
@@ -335,22 +352,14 @@ class _DanceResultPageState extends State<DanceResultPage> {
                           child: QinFilledButton.icon(
                             key: const ValueKey('dance-practise-again'),
                             style: actionStyle,
-                            onPressed: !saved
+                            onPressed: !saved || course == null
                                 ? null
                                 : () => Navigator.pushReplacement(
                                     context,
                                     MaterialPageRoute<void>(
                                       builder: (_) => DancePlayerPage(
                                         c: c,
-                                        course:
-                                            danceCourses
-                                                .where(
-                                                  (course) =>
-                                                      course.id ==
-                                                      r['content_id'],
-                                                )
-                                                .firstOrNull ??
-                                            chineseDanceCourse,
+                                        course: course,
                                         saveRecord: widget.saveRecord,
                                       ),
                                     ),

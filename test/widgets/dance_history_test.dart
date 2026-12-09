@@ -136,7 +136,7 @@ void main() {
           expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
         }
 
-        await select('exercises');
+        await select('exercise');
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('history-record-exercise-new')),
           120,
@@ -146,7 +146,7 @@ void main() {
           find.byKey(const ValueKey('history-record-piece')),
           findsNothing,
         );
-        await select('pieces');
+        await select('piece');
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('history-record-piece')),
           120,
@@ -195,18 +195,31 @@ void main() {
         home: Scaffold(body: HistoryList(c: c)),
       ),
     );
-    final chip = find.byKey(const ValueKey('history-category-exercises'));
+    final chip = find.byKey(const ValueKey('history-category-exercise'));
     Finder label(String text) =>
         find.descendant(of: chip, matching: find.text(text));
     await tester.pumpAndSettle();
-    expect(label('钢琴练习'), findsOneWidget);
+    expect(label('特色练习'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .map((chip) => chip.key),
+      const [
+        ValueKey('history-category-recent'),
+        ValueKey('history-category-piece'),
+        ValueKey('history-category-dance'),
+        ValueKey('history-category-exercise'),
+      ],
+    );
+    expect(find.text('弹奏训练'), findsOneWidget);
+    expect(find.text('康复视频'), findsOneWidget);
     tester.view.physicalSize = const Size(320, 720);
     await tester.pumpAndSettle();
-    expect(label('练习'), findsOneWidget);
+    expect(label('特色'), findsOneWidget);
     tester.view.physicalSize = const Size(360, 720);
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     await tester.pumpAndSettle();
-    expect(label('练习'), findsOneWidget);
+    expect(label('特色'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -229,7 +242,7 @@ void main() {
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
     final categoryBounds = [
-      for (final category in ['recent', 'exercises', 'pieces', 'dance'])
+      for (final category in ['recent', 'piece', 'dance', 'exercise'])
         tester.getRect(find.byKey(ValueKey('history-category-$category'))),
     ];
     for (final rect in categoryBounds) {
@@ -238,7 +251,7 @@ void main() {
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(320));
     }
-    for (final category in ['recent', 'exercises', 'pieces', 'dance']) {
+    for (final category in ['recent', 'piece', 'dance', 'exercise']) {
       final chip = find.byKey(ValueKey('history-category-$category'));
       final material = find
           .descendant(of: chip, matching: find.byType(Material))

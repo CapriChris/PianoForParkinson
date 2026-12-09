@@ -24,7 +24,7 @@ void main() {
         final source = await resolveDanceVideoSource(part);
         expect(source.isRemote, true);
         expect(
-          source.uri!.path,
+          source.uri.path,
           '/pd-rehab/assets/dance/${course.id == chineseDanceCourse.id ? "v1" : "v2"}/${part.asset.split('/').last}',
         );
         expect(calls.skip(before).toList(), [part.id]);

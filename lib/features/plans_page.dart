@@ -11,6 +11,7 @@ import '../app/app_controller.dart';
 import '../domain/contracts.dart';
 import '../domain/cognitive_tasks.dart';
 import '../domain/dance_training.dart';
+import '../domain/practice_catalog.dart';
 import '../ui/qin_components.dart';
 import '../ui/qin_music_art.dart';
 import '../platform/plan_reminders.dart';
@@ -172,14 +173,14 @@ class _PlansPageState extends State<PlansPage> with WidgetsBindingObserver {
     final repeat = days.isEmpty
         ? p['start'] as String
         : repeatDaysLabel(days, c);
-    final training = p['kind'] == 'dance'
-        ? c.text('舞蹈训练', 'Dance training')
-        : p['kind'] == 'piece'
-        ? c.text('钢琴曲目', 'Piano pieces')
-        : p['training_id'] != null
-        ? taskTitle(p['training_id'] as String, c.chinese)
-        : c.text('钢琴练习', 'Piano exercises');
-    return '$training · $repeat';
+    final group = PracticeGroup.forPlanKind(p['kind'] as String);
+    final trainingId = p['training_id'] as String?;
+    return [
+      group.title(c.chinese),
+      if (group == PracticeGroup.special && trainingId != null)
+        taskTitle(trainingId, c.chinese),
+      repeat,
+    ].join(' · ');
   }
 
   Widget planSurface(Json plan, String id, Widget content) {
@@ -752,10 +753,12 @@ class _PlanEditorState extends State<PlanEditor> {
   late final target = TextEditingController(
     text: '${widget.plan?['target'] ?? 1}',
   );
-  late String kind = widget.plan?['kind'] as String? ?? 'dance';
-  late String? trainingId = kind == 'piece'
-      ? 'any'
-      : widget.plan?['training_id'] as String?;
+  late PracticeGroup practiceGroup = widget.plan == null
+      ? PracticeGroup.rehabilitation
+      : PracticeGroup.forPlanKind(widget.plan!['kind'] as String);
+  late String? trainingId = practiceGroup == PracticeGroup.special
+      ? (widget.plan?['training_id'] as String?)
+      : null;
   late DateTime start = DateTime.parse(
     widget.plan?['start'] as String? ?? localDay(DateTime.now()),
   );
@@ -784,7 +787,7 @@ class _PlanEditorState extends State<PlanEditor> {
   String get values => canonical({
     'title': title.text,
     'target': target.text,
-    'kind': kind,
+    'kind': practiceGroup.planKind,
     'training': trainingId,
     'start': localDay(start),
     'end': end == null ? null : localDay(end!),
@@ -795,6 +798,7 @@ class _PlanEditorState extends State<PlanEditor> {
     'minute': time.minute,
   });
   bool get dirty => values != initialValues;
+
   @override
   void initState() {
     super.initState();
@@ -865,7 +869,7 @@ class _PlanEditorState extends State<PlanEditor> {
         count < 1 ||
         count > _maxTarget ||
         (end != null && end!.isBefore(start)) ||
-        (kind == 'exercise' && trainingId == null)) {
+        (practiceGroup == PracticeGroup.special && trainingId == null)) {
       setState(
         () => error = c.text(
           '请填写名称、1–$_maxTarget次目标、有效日期，并选择练习内容。',
@@ -892,12 +896,12 @@ class _PlanEditorState extends State<PlanEditor> {
         'id': planId,
         'version': 1,
         'title': title.text.trim(),
-        'kind': kind,
+        'kind': practiceGroup.planKind,
         'start': localDay(start),
         'end': end == null ? null : localDay(end!),
         'days': days.toList()..sort(),
         'target_type': 'count',
-        if (kind == 'exercise') 'training_id': trainingId,
+        if (practiceGroup == PracticeGroup.special) 'training_id': trainingId,
         'repeat_mode': repeatMode,
         'target': count,
         'reminder': reminder,
@@ -921,31 +925,20 @@ class _PlanEditorState extends State<PlanEditor> {
   }
 
   Future<void> chooseTraining() async {
-    final chosen = await Navigator.push<(String, String)>(
+    final chosen = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => PlanTrainingPicker(
-          c: c,
-          selectedKind: kind,
-          selectedId: trainingId,
-        ),
+        builder: (_) => PlanTrainingPicker(c: c, selectedId: trainingId),
       ),
     );
     if (chosen != null && mounted) {
-      setState(() {
-        kind = chosen.$1;
-        trainingId = chosen.$2;
-      });
+      setState(() => trainingId = chosen);
     }
   }
 
-  String get trainingTitle {
-    if (trainingId == null) return c.text('请选择', 'Choose activity');
-    if (kind == 'piece') {
-      return c.text('钢琴曲目', 'Piano pieces');
-    }
-    return taskTitle(trainingId!, c.chinese);
-  }
+  String get trainingTitle => trainingId == null
+      ? c.text('请选择', 'Choose activity')
+      : taskTitle(trainingId!, c.chinese);
 
   Widget fieldRow(String label, Widget field, {double? minimumFieldWidth}) =>
       Padding(
@@ -1235,10 +1228,10 @@ class _PlanEditorState extends State<PlanEditor> {
                 ),
               ),
               fieldRow(
-                c.text('计划类型', 'Training'),
+                c.text('计划类型', 'Plan type'),
                 QinOutlinedButton(
                   onPressed: () async {
-                    final value = await showModalBottomSheet<String>(
+                    final value = await showModalBottomSheet<PracticeGroup>(
                       context: context,
                       backgroundColor: context.qin.surface,
                       shape: RoundedRectangleBorder(
@@ -1250,18 +1243,11 @@ class _PlanEditorState extends State<PlanEditor> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              for (final type in ['dance', 'piano'])
+                              for (final type in PracticeGroup.schedulable)
                                 QinListTile(
-                                  title: Text(
-                                    c.text(
-                                      type == 'dance' ? '舞蹈训练' : '钢琴训练',
-                                      type == 'dance'
-                                          ? 'Dance training'
-                                          : 'Piano training',
-                                    ),
-                                  ),
+                                  title: Text(type.title(c.chinese)),
                                   trailing: Icon(
-                                    (kind == 'dance') == (type == 'dance')
+                                    practiceGroup == type
                                         ? Icons.radio_button_checked
                                         : Icons.radio_button_off,
                                     color: context.qin.primary,
@@ -1273,33 +1259,22 @@ class _PlanEditorState extends State<PlanEditor> {
                         ),
                       ),
                     );
-                    if (value != null &&
-                        mounted &&
-                        ((kind == 'dance') != (value == 'dance'))) {
+                    if (value != null && mounted && practiceGroup != value) {
                       setState(() {
-                        kind = value == 'dance' ? 'dance' : 'exercise';
+                        practiceGroup = value;
                         trainingId = null;
                       });
                     }
                   },
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          c.text(
-                            kind == 'dance' ? '舞蹈训练' : '钢琴训练',
-                            kind == 'dance'
-                                ? 'Dance training'
-                                : 'Piano training',
-                          ),
-                        ),
-                      ),
+                      Expanded(child: Text(practiceGroup.title(c.chinese))),
                       const Icon(Icons.expand_more),
                     ],
                   ),
                 ),
               ),
-              if (kind != 'dance')
+              if (practiceGroup == PracticeGroup.special)
                 fieldRow(
                   c.text('练习内容', 'Activity'),
                   QinOutlinedButton(
@@ -1779,46 +1754,29 @@ class PlanTrainingPicker extends StatelessWidget {
   const PlanTrainingPicker({
     super.key,
     required this.c,
-    required this.selectedKind,
     required this.selectedId,
   });
   final AppController c;
-  final String selectedKind;
   final String? selectedId;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: Navigator.canPop(context) ? const QinBackButton() : null,
-      title: Text(c.text('练习内容', 'Training activity')),
+      title: Text(PracticeGroup.special.title(c.chinese)),
     ),
     body: QinPageList(
       children: [
-        Text(
-          c.text('钢琴练习', 'Piano exercises'),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
         for (final id in exerciseIds)
           QinListTile(
             surfaceBuilder: (surface) => Card(child: surface),
             title: Text(taskTitle(id, c.chinese)),
             trailing: Icon(
-              selectedKind == 'exercise' && selectedId == id
+              selectedId == id
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
             ),
-            onTap: () => Navigator.pop(context, ('exercise', id)),
+            onTap: () => Navigator.pop(context, id),
           ),
-        const SizedBox(height: 16),
-        QinListTile(
-          surfaceBuilder: (surface) => Card(child: surface),
-          title: Text(c.text('钢琴曲目', 'Piano pieces')),
-          trailing: Icon(
-            selectedKind == 'piece'
-                ? Icons.radio_button_checked
-                : Icons.radio_button_off,
-          ),
-          onTap: () => Navigator.pop(context, ('piece', 'any')),
-        ),
       ],
     ),
   );

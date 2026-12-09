@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,8 @@ import 'package:piano_practice/app/piano_app.dart'
     show InstructionPage, PracticeCard;
 import 'package:piano_practice/domain/contracts.dart';
 import 'package:piano_practice/domain/dance_training.dart';
+import 'package:piano_practice/domain/dance_catalogue.dart';
+import 'package:piano_practice/platform/dance_catalogue_repository.dart';
 import 'package:piano_practice/features/dance_page.dart';
 import 'package:piano_practice/features/dance_player_page.dart';
 import 'package:piano_practice/features/dance_result_page.dart';
@@ -128,6 +132,9 @@ Future<void> advance(WidgetTester tester) async {
 }
 
 void main() {
+  final hospital = DanceCatalogue.parse(
+    File('assets/video/hospital_catalogue.json').readAsStringSync(),
+  );
   late FakeDanceVideo platform;
   setUp(() {
     rootBundle.evict('assets/video/remote_manifest.json');
@@ -154,7 +161,13 @@ void main() {
     String locale = 'zh-Hans',
     double scale = 1,
   }) {
-    final c = AppController();
+    final catalogue = DanceCatalogueRepository(
+      fetch: (_) async => (json: hospital.json, etag: null),
+      snapshotFile: () async => null,
+      bundled: () async => hospital.json,
+    );
+    final c = AppController(danceCatalogue: catalogue);
+    addTearDown(catalogue.dispose);
     addTearDown(c.dispose);
     mocks(tester, const Size(320, 640), locale, scale, c);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -170,8 +183,9 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     AppController c,
-    List<Json> writes,
-  ) async {
+    List<Json> writes, {
+    DanceCourse course = chineseDanceCourse,
+  }) async {
     await tester.pumpWidget(
       app(
         Builder(
@@ -182,6 +196,7 @@ void main() {
                 MaterialPageRoute<void>(
                   builder: (_) => DancePlayerPage(
                     c: c,
+                    course: course,
                     nowMilliseconds: () =>
                         tester.binding.clock.now().millisecondsSinceEpoch,
                     saveRecord: (r) async {
@@ -457,31 +472,41 @@ void main() {
     'catalog uses melody-style cards and keeps setup on the next page',
     (tester) async {
       final c = setup(tester);
+      tester.view.physicalSize = const Size(390, 844);
       await tester.pumpWidget(app(DancePage(c: c)));
       await tester.pumpAndSettle();
-      expect(find.text('新平衡舞步六式'), findsOneWidget);
-      expect(find.text('身心协调'), findsOneWidget);
-      expect(find.text('律动与发声'), findsOneWidget);
-      expect(find.byType(PracticeCard), findsNWidgets(3));
-      expect(find.text('中文'), findsOneWidget);
-      expect(find.text('英文'), findsNWidgets(2));
+      final list = tester.widget<ListView>(find.byType(ListView));
+      final cards = (list.childrenDelegate as SliverChildListDelegate).children
+          .whereType<PracticeCard>();
+      expect(
+        cards.map((card) => card.title),
+        hospital.courses.map((c) => c.title),
+      );
+      expect(
+        cards.map((card) => card.posterUrl),
+        hospital.courses.map((c) => c.posterUrl),
+      );
+      final card = find.byKey(
+        ValueKey('dance-course-${hospital.courses.first.id}'),
+      );
+      final poster = find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate((widget) {
+          if (widget is! Image) return false;
+          final provider = widget.image;
+          return provider is ResizeImage &&
+              provider.imageProvider is NetworkImage;
+        }),
+      );
+      expect(tester.widget<Image>(poster).fit, BoxFit.cover);
+      final cardBounds = tester.getRect(card);
+      final posterBounds = tester.getRect(poster);
+      expect(posterBounds.topLeft, cardBounds.topLeft);
+      expect(posterBounds.bottom, cardBounds.bottom);
+      expect(posterBounds.width, lessThan(cardBounds.width));
+      expect(cards.map((card) => card.subtitle), List.filled(8, '中文'));
       expect(find.textContaining('部分'), findsNothing);
-      expect(
-        tester
-            .widget<PracticeCard>(
-              find.byKey(const ValueKey('dance-course-brain-and-body')),
-            )
-            .artwork,
-        '43-dance-brain-body.png',
-      );
-      expect(
-        tester
-            .widget<PracticeCard>(
-              find.byKey(const ValueKey('dance-course-move-and-shout')),
-            )
-            .artwork,
-        '44-dance-move-shout.png',
-      );
+      expect(find.text('新平衡舞步六式'), findsNothing);
       expect(find.byType(SwitchListTile), findsNothing);
       expect(find.byKey(const ValueKey('start-dance')), findsNothing);
       expect(find.text('舞蹈记录'), findsNothing);
@@ -496,6 +521,71 @@ void main() {
       expect(find.textContaining('待审课程'), findsNothing);
       expect(danceCourseFor(false).id, chineseDanceCourse.id);
       expect(danceCourseFor(true).parts.length, 3);
+    },
+  );
+
+  testWidgets(
+    'tall posters crop to the central frame at the same card height',
+    (tester) async {
+      final c = setup(tester);
+      tester.view.physicalSize = const Size(390, 844);
+
+      final cache = PaintingBinding.instance.imageCache;
+      final tallCourses = hospital.courses.skip(5);
+      for (final course in tallCourses) {
+        final provider = ResizeImage(
+          NetworkImage(course.posterUrl!),
+          width: 900,
+        );
+        final key = await provider.obtainKey(ImageConfiguration.empty);
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder).drawColor(Colors.blue, ui.BlendMode.src);
+        final picture = recorder.endRecording();
+        final image = picture.toImageSync(64, 114);
+        picture.dispose();
+        cache.evict(key);
+        cache.putIfAbsent(
+          key,
+          () => OneFrameImageStreamCompleter(
+            Future.value(ImageInfo(image: image)),
+          ),
+        );
+        addTearDown(() => cache.evict(key));
+      }
+
+      await tester.pumpWidget(app(DancePage(c: c)));
+      await tester.pumpAndSettle();
+      final firstCard = find.byKey(
+        ValueKey('dance-course-${hospital.courses.first.id}'),
+      );
+      final rowHeight = tester.getSize(firstCard).height;
+      for (final course in tallCourses) {
+        final card = find.byKey(ValueKey('dance-course-${course.id}'));
+        await tester.scrollUntilVisible(card, 100);
+        await tester.pumpAndSettle();
+
+        final crop = tester.widget<PracticeCard>(card).posterCrop!;
+        final frame = find.descendant(
+          of: card,
+          matching: find.byType(FittedBox),
+        );
+        final image = find.descendant(
+          of: frame,
+          matching: find.byType(RawImage),
+        );
+        final position = find.descendant(
+          of: frame,
+          matching: find.byType(Positioned),
+        );
+        expect(tester.widget<RawImage>(image).image, isNotNull);
+        expect(tester.widget<Positioned>(position).top, -crop.bounds.top);
+        expect(crop.bounds.bottom, lessThan(crop.imageSize.height));
+        expect(tester.getSize(card).height, rowHeight);
+        expect(tester.getRect(frame).topLeft, tester.getRect(card).topLeft);
+        expect(tester.getRect(frame).bottom, tester.getRect(card).bottom);
+      }
+
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -553,7 +643,7 @@ void main() {
         await tester.pumpWidget(app(DancePage(c: c)));
         await tester.pumpAndSettle();
         final selected = find.byKey(
-          ValueKey('dance-course-${brainAndBodyCourse.id}'),
+          ValueKey('dance-course-${hospital.courses[1].id}'),
         );
         await tester.scrollUntilVisible(selected, 100);
         await tester.ensureVisible(selected);
@@ -562,13 +652,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(DancePreparationPage), findsOneWidget);
         expect(
-          find.text(brainAndBodyCourse.localizedTitle(c.chinese)),
+          find.text(hospital.courses[1].localizedTitle(c.chinese)),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: find.byType(AppBar),
-            matching: find.text(brainAndBodyCourse.localizedTitle(c.chinese)),
+            matching: find.text(hospital.courses[1].localizedTitle(c.chinese)),
           ),
           findsOneWidget,
         );
@@ -578,7 +668,7 @@ void main() {
                 find.byKey(const ValueKey('dance-preparation-artwork')),
               )
               .asset,
-          '43-dance-brain-body.png',
+          '36-practice-dance.png',
         );
         await tester.scrollUntilVisible(find.byType(SwitchListTile), 100);
         await tester.pumpAndSettle();
@@ -591,7 +681,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(DancePreparationPage), findsNothing);
         expect(
-          find.byKey(ValueKey('dance-course-${brainAndBodyCourse.id}')),
+          find.byKey(ValueKey('dance-course-${hospital.courses[1].id}')),
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('start-dance')), findsNothing);
@@ -627,15 +717,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('hospital practice saves its course and part identity once', (
+    tester,
+  ) async {
+    final c = setup(tester);
+    final course = hospital.courses.first;
+    final writes = <Json>[];
+    await open(tester, c, writes, course: course);
+    expect(writes, isEmpty);
+    for (var i = 1; i <= 6; i++) {
+      platform.positions[platform.next] = Duration(milliseconds: i * 250);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await tester.tap(find.byKey(const ValueKey('finish-dance')));
+    await advance(tester);
+    final record = writes.single;
+    expect(record['content_id'], course.id);
+    expect(record['content_version'], isA<int>());
+    expect(record['title_zh'], course.title);
+    expect(record['title_en'], course.titleEn);
+    expect(record['metric_context_version'], 'dance-playback-context-v1');
+    expect(record['playback_rates_permille'], [1000]);
+    final part = (record['parts'] as List).single;
+    expect(part['part_id'], course.parts.single.id);
+    expect(part['playback_rates_permille'], [1000]);
+    await tester.tap(find.byKey(const ValueKey('dance-practise-again')));
+    await advance(tester);
+    expect(writes, hasLength(1));
+    expect(platform.sources.last, course.parts.single.resource!.uri.toString());
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final locale in ['zh-Hans', 'en']) {
-    for (final course in [brainAndBodyCourse, moveAndShoutCourse]) {
+    for (final course in [hospital.courses.first, hospital.courses.last]) {
       testWidgets(
         'catalog selection streams only selected parts $locale ${course.id}',
         (tester) async {
           final c = setup(tester, locale: locale);
           await tester.pumpWidget(app(DancePage(c: c)));
           await tester.pumpAndSettle();
-          for (final item in danceCourses) {
+          for (final item in hospital.courses) {
             final entry = find.byKey(ValueKey('dance-course-${item.id}'));
             await tester.scrollUntilVisible(entry, 100);
             await tester.ensureVisible(entry);
@@ -655,10 +776,8 @@ void main() {
                 .widget<QinArtwork>(
                   find.byKey(const ValueKey('dance-preparation-artwork')),
                 )
-                .asset,
-            course.id == brainAndBodyCourse.id
-                ? '43-dance-brain-body.png'
-                : '44-dance-move-shout.png',
+                .posterUrl,
+            course.posterUrl,
           );
           expect(platform.dataSources, isEmpty);
           await tester.tap(find.byKey(const ValueKey('start-dance')));
@@ -666,24 +785,13 @@ void main() {
           expect(platform.dataSources, hasLength(1));
           expect(
             platform.dataSources.single.httpHeaders['X-PQ-Dance-Part'],
-            course.parts.first.id,
+            course.parts.single.resource!.cacheKey,
           );
           expect(
             platform.dataSources.single.sourceType,
             DataSourceType.network,
           );
-          final lastPart = find.byKey(
-            ValueKey('dance-part-${course.parts.length - 1}'),
-          );
-          await tester.ensureVisible(lastPart);
-          await tester.pumpAndSettle();
-          await tester.tap(lastPart);
-          await advance(tester);
-          expect(platform.dataSources, hasLength(2));
-          expect(
-            platform.dataSources.last.httpHeaders['X-PQ-Dance-Part'],
-            course.parts.last.id,
-          );
+          expect(find.byKey(const ValueKey('dance-part-0')), findsNothing);
           await tester.pumpWidget(const SizedBox());
         },
       );
@@ -776,6 +884,11 @@ void main() {
       expect(writes.single['content_id'], chineseDanceCourse.id);
       expect(writes.single['parts'], hasLength(3));
       expect(writes.single['active_ms'], greaterThan(0));
+      expect(
+        writes.single['metric_context_version'],
+        'dance-playback-context-v1',
+      );
+      expect(writes.single['playback_rates_permille'], [1000]);
       final firstSession = writes.single['session_id'];
       await tester.tap(find.byKey(const ValueKey('dance-practise-again')));
       await advance(tester);

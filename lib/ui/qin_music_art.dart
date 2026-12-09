@@ -5,6 +5,44 @@ import 'package:flutter/material.dart';
 import 'qin_components.dart' show qinShortLandscape;
 import 'qin_theme.dart';
 
+typedef QinPosterCrop = ({Size imageSize, Rect bounds});
+
+Widget qinCoursePoster(
+  String? url,
+  Widget fallback, {
+  BoxFit fit = BoxFit.contain,
+  QinPosterCrop? crop,
+}) => url == null
+    ? fallback
+    : Image.network(
+        url,
+        fit: fit,
+        frameBuilder: crop == null
+            ? null
+            : (_, image, _, _) => FittedBox(
+                fit: fit,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox.fromSize(
+                  size: crop.bounds.size,
+                  child: Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      Positioned(
+                        left: -crop.bounds.left,
+                        top: -crop.bounds.top,
+                        width: crop.imageSize.width,
+                        height: crop.imageSize.height,
+                        child: image,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        cacheWidth: 900,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => fallback,
+      );
+
 /// Artwork is decorative; all meaningful text remains outside the image.
 class QinArtwork extends StatelessWidget {
   const QinArtwork({
@@ -12,24 +50,33 @@ class QinArtwork extends StatelessWidget {
     required this.asset,
     this.height = 150,
     this.alignment = Alignment.center,
+    this.posterUrl,
   });
   final String asset;
   final double height;
   final AlignmentGeometry alignment;
+  final String? posterUrl;
   @override
   Widget build(BuildContext context) {
     if (context.qin.highContrast) return const SizedBox.shrink();
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: Image.asset(
-        'assets/ui_images/${asset.replaceAll('.png', '.webp')}',
+      child: SizedBox(
         width: double.infinity,
         height: height,
-        fit: BoxFit.cover,
-        alignment: alignment,
-        cacheWidth: height <= 100 ? 240 : 900,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        child: qinCoursePoster(
+          posterUrl,
+          Image.asset(
+            'assets/ui_images/${asset.replaceAll('.png', '.webp')}',
+            width: double.infinity,
+            height: height,
+            fit: BoxFit.cover,
+            alignment: alignment,
+            cacheWidth: height <= 100 ? 240 : 900,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }
@@ -42,10 +89,12 @@ class QinPreparationArtwork extends StatelessWidget {
     required this.asset,
     this.artworkKey,
     this.alignment = Alignment.center,
+    this.posterUrl,
   });
   final String asset;
   final Key? artworkKey;
   final AlignmentGeometry alignment;
+  final String? posterUrl;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -53,6 +102,7 @@ class QinPreparationArtwork extends StatelessWidget {
       key: artworkKey,
       asset: asset,
       alignment: alignment,
+      posterUrl: posterUrl,
       height: (constraints.maxWidth / 1.7).clamp(
         100.0,
         qinShortLandscape(context) ? 160.0 : 300.0,

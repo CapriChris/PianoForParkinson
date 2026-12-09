@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:piano_practice/data/database_safety.dart';
 import 'package:piano_practice/domain/dance_training.dart';
+import 'package:piano_practice/domain/cognitive_tasks.dart';
+import 'package:piano_practice/domain/practice_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:piano_practice/app/app_controller.dart';
 import 'package:piano_practice/app/piano_app.dart';
@@ -69,11 +71,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    final startedKinds = <String>[];
     Widget page(Key key) => MaterialApp(
       key: key,
       theme: qinTheme(highContrast: false),
       home: Scaffold(
-        body: PlansPage(c: c, onStart: (_) async {}),
+        body: PlansPage(c: c, onStart: (kind) async => startedKinds.add(kind)),
       ),
     );
     await tester.pumpWidget(page(const ValueKey('empty')));
@@ -144,6 +147,10 @@ void main() {
     expect(find.text('跳过'), findsNothing);
     expect(find.text('今天'), findsNothing);
     final card = find.byKey(const ValueKey('plan-card-plan-ui'));
+    expect(
+      find.descendant(of: card, matching: find.textContaining('康复视频 · ')),
+      findsOneWidget,
+    );
     expect(find.text('已完成'), findsOneWidget);
     await tester.ensureVisible(find.text('已完成'));
     await tester.pumpAndSettle();
@@ -158,6 +165,10 @@ void main() {
     await tester.longPress(find.text('开始练习'));
     await tester.pumpAndSettle();
     expect(find.byType(Checkbox), findsNothing);
+    await tester.tap(find.text('开始练习'));
+    await tester.pumpAndSettle();
+    await settleStore();
+    expect(startedKinds, ['dance']);
     final enabled = find.byKey(const ValueKey('plan-enabled-plan-ui'));
     await tester.scrollUntilVisible(enabled, -100, scrollable: scroll);
     await tester.pumpAndSettle();
@@ -178,6 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlanEditor), findsOneWidget);
     expect(find.text('编辑计划'), findsOneWidget);
+    expect(find.text('康复视频'), findsOneWidget);
     Navigator.of(tester.element(find.byType(PlanEditor))).pop();
     await tester.pumpAndSettle();
     await tester.ensureVisible(card);
@@ -448,9 +460,20 @@ void main() {
       }
 
       await tester.enterText(find.byType(TextField).first, '钢琴计划');
-      await tester.tap(find.text('舞蹈训练'));
+      await tester.tap(find.text('康复视频'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('钢琴训练').last);
+      final typePicker = find.byType(BottomSheet);
+      final typeOptions = find.descendant(
+        of: typePicker,
+        matching: find.byType(ListTile),
+      );
+      expect(
+        tester
+            .widgetList<ListTile>(typeOptions)
+            .map((tile) => (tile.title! as Text).data),
+        ['弹奏训练', '康复视频', '特色练习'],
+      );
+      await tester.tap(find.text('特色练习'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('请选择'));
       await tester.pumpAndSettle();
@@ -623,28 +646,59 @@ void main() {
     },
   );
 
-  testWidgets('piano piece selection is a single general option', (
+  testWidgets('plan activity picker uses the special exercises directory', (
     tester,
   ) async {
     final c = AppController();
     addTearDown(c.dispose);
     mocks(tester, const Size(390, 844), 'zh-Hans', 1, c);
-    await tester.runAsync(c.content.load);
     await tester.pumpWidget(
       MaterialApp(
         theme: qinTheme(highContrast: false),
-        home: PlanTrainingPicker(
+        home: PlanTrainingPicker(c: c, selectedId: exerciseIds.first),
+      ),
+    );
+    expect(
+      tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .map((tile) => (tile.title! as Text).data),
+      exerciseIds.map((id) => taskTitle(id, c.chinese)),
+    );
+    expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+  });
+
+  testWidgets('an existing piece plan is already in piano training', (
+    tester,
+  ) async {
+    final c = AppController();
+    addTearDown(c.dispose);
+    mocks(tester, const Size(390, 844), 'zh-Hans', 1, c);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: qinTheme(highContrast: false),
+        home: PlanEditor(
           c: c,
-          selectedKind: 'piece',
-          selectedId: 'any',
+          plan: {'kind': 'piece', 'title': '练琴', 'reminder': false},
         ),
       ),
     );
-    expect(find.byType(ListTile), findsNWidgets(8));
-    expect(find.text('钢琴曲目'), findsOneWidget);
-    for (final piece in c.content.pieces) {
-      expect(find.text(piece.title(c.locale)), findsNothing);
-    }
+    final piano = find.text('弹奏训练');
+    expect(piano, findsOneWidget);
+    expect(find.text('练习内容'), findsNothing);
+    await tester.tap(piano);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byIcon(Icons.radio_button_checked),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.descendant(of: sheet, matching: find.text('特色练习')));
+    await tester.pumpAndSettle();
+    expect(find.text('练习内容'), findsOneWidget);
+    expect(find.text('请选择'), findsOneWidget);
   });
 
   for (final preset in <String, Set<int>>{
@@ -757,6 +811,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(
+          find.text(c.chinese ? '康复视频' : 'Rehabilitation videos'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.scrollUntilVisible(
           find.byType(SwitchListTile),
@@ -794,7 +852,7 @@ void main() {
           find.text(c.text('入门教学', 'Introductory lessons')),
           findsOneWidget,
         );
-        final dance = find.text(c.text('舞蹈教学', 'Dance lessons'));
+        final dance = find.text(c.text('康复视频', 'Rehabilitation videos'));
         await tester.scrollUntilVisible(dance, 100, scrollable: list);
         await tester.pumpAndSettle();
         expect(dance, findsOneWidget);
@@ -812,8 +870,13 @@ void main() {
           await tester.pump(const Duration(milliseconds: 16));
         }
         await tester.pumpAndSettle();
-        expect(find.byType(PracticeCard), findsNWidgets(7));
-        expect(find.text(c.text('弹奏训练', 'Piano training')), findsNothing);
+        expect(
+          tester
+              .widgetList<PracticeCard>(find.byType(PracticeCard))
+              .map((card) => card.title),
+          exerciseIds.map((id) => taskTitle(id, c.chinese)),
+        );
+        expect(find.text(PracticeGroup.piano.title(c.chinese)), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       });

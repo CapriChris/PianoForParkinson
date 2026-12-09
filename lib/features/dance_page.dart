@@ -11,7 +11,9 @@ import '../app/page_title.dart';
 import '../app/piano_app.dart' show PracticeCard;
 import '../data/training_schedule_repository.dart';
 import '../domain/contracts.dart';
+import '../domain/dance_catalogue.dart' show danceMediaOrigin;
 import '../domain/dance_training.dart';
+import '../domain/practice_catalog.dart';
 import '../ui/qin_components.dart';
 import '../ui/qin_music_art.dart';
 import '../ui/qin_theme.dart';
@@ -33,7 +35,7 @@ class DancePage extends StatefulWidget {
   State<DancePage> createState() => _DancePageState();
 }
 
-class _DancePageState extends State<DancePage> {
+class _DancePageState extends State<DancePage> with WidgetsBindingObserver {
   AppController get c => widget.c;
   bool openingCourse = false;
 
@@ -53,16 +55,47 @@ class _DancePageState extends State<DancePage> {
   }
 
   late Future<List<Json>> records = scheduleStore(c).dances();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.history) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(c.danceCatalogue.refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      unawaited(c.danceCatalogue.refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: Navigator.canPop(context) ? const QinBackButton() : null,
       title: PageTitle(
-        c.text(
-          widget.history ? '舞蹈记录' : '舞蹈跟练',
-          widget.history ? 'Dance history' : 'Dance practice',
-        ),
+        widget.history
+            ? c.text('舞蹈记录', 'Dance history')
+            : PracticeGroup.rehabilitation.title(c.chinese),
       ),
+      actions: [
+        if (!widget.history)
+          QinIconButton(
+            tooltip: c.text('刷新课程', 'Refresh courses'),
+            icon: const Icon(Icons.refresh),
+            onPressed: () => c.danceCatalogue.refresh(force: true),
+          ),
+      ],
     ),
     body: widget.history
         ? FutureBuilder<List<Json>>(
@@ -182,38 +215,86 @@ class _DancePageState extends State<DancePage> {
               );
             },
           )
-        : QinPageList(
-            children: [
-              QinSectionTitle(
-                c.text('选一门喜欢的课程', 'Choose a course you like'),
-                subtitle: c.text(
-                  '跟随视频，按自己的节奏练习。',
-                  'Follow the video and practice at your own pace.',
-                ),
-              ),
-              for (final course in danceCourses) ...[
-                PracticeCard(
-                  key: ValueKey('dance-course-${course.id}'),
-                  icon: Icons.music_video_outlined,
-                  artwork: _danceCourseArtwork(course),
-                  title: course.localizedTitle(c.chinese),
-                  subtitle: _danceCourseLanguage(c, course),
-                  onTap: openingCourse ? null : () => chooseCourse(course),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ],
+        : ListenableBuilder(
+            listenable: c.danceCatalogue,
+            builder: (context, _) {
+              final repository = c.danceCatalogue;
+              final courses = repository.catalogue?.courses;
+              if (courses == null && repository.refreshing) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return QinPageList(
+                children: [
+                  if (courses == null)
+                    Text(
+                      c.text(
+                        '联网后获取康复课程。',
+                        'Connect to get rehabilitation courses.',
+                      ),
+                    ),
+                  if (repository.refreshFailed) ...[
+                    if (courses != null)
+                      QinStatus(
+                        text: c.text(
+                          '课程刷新失败，正在显示上次可用的目录。',
+                          'Could not refresh courses. Showing the last available catalogue.',
+                        ),
+                      ),
+                    QinOutlinedButton(
+                      onPressed: repository.refreshing
+                          ? null
+                          : () => repository.refresh(force: true),
+                      child: Text(c.text('重试', 'Retry')),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  for (final course in courses ?? const <DanceCourse>[]) ...[
+                    PracticeCard(
+                      key: ValueKey('dance-course-${course.id}'),
+                      icon: Icons.ondemand_video_outlined,
+                      artwork: _danceCourseArtwork(course),
+                      posterUrl: course.posterUrl,
+                      posterCrop: _dancePosterCrops[course.posterUrl],
+                      verticalPadding: 10,
+                      title: course.localizedTitle(c.chinese),
+                      subtitle: _danceCourseLanguage(c, course),
+                      onTap: openingCourse ? null : () => chooseCourse(course),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              );
+            },
           ),
   );
 }
 
+// Crop the known artwork to the demonstration frame, excluding title panels.
+const _hospitalPosterDirectory = '$danceMediaOrigin/hospital-20261207';
+const _dancePosterCrops = <String, QinPosterCrop>{
+  '$_hospitalPosterDirectory/hospital-06-action.jpg': (
+    imageSize: Size(640, 746),
+    bounds: Rect.fromLTRB(0, 74, 640, 552),
+  ),
+  '$_hospitalPosterDirectory/hospital-07-action.jpg': (
+    imageSize: Size(640, 1138),
+    bounds: Rect.fromLTRB(0, 390, 640, 748),
+  ),
+  '$_hospitalPosterDirectory/hospital-08-action.jpg': (
+    imageSize: Size(640, 1138),
+    bounds: Rect.fromLTRB(0, 390, 640, 748),
+  ),
+};
+
 String _danceCourseArtwork(DanceCourse course) =>
-    qinDanceCourseImage(course.id) ?? '37-balance-six-course.png';
+    qinDanceCourseImage(course.id) ?? '36-practice-dance.png';
 
 String _danceCourseLanguage(AppController c, DanceCourse course) =>
-    course.id == chineseDanceCourse.id
-    ? c.text('中文', 'Chinese')
-    : c.text('英文', 'English');
+    switch (course.language) {
+      'zh' => c.text('中文', 'Chinese'),
+      'en' => c.text('英文', 'English'),
+      _ => course.language,
+    };
 
 /// Capture consent belongs to the selected practice, after browsing the catalog.
 class DancePreparationPage extends StatefulWidget {
@@ -274,6 +355,7 @@ class _DancePreparationPageState extends State<DancePreparationPage> {
           QinPreparationArtwork(
             artworkKey: const ValueKey('dance-preparation-artwork'),
             asset: _danceCourseArtwork(widget.course),
+            posterUrl: widget.course.posterUrl,
             alignment: Alignment.topCenter,
           ),
         CapturePreparation(key: captureKey, c: c),
